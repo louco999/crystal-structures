@@ -2,81 +2,73 @@ import type { CrystalStructure, Site } from '../crystal/types';
 
 /**
  * La₃Ni₂O₇ — Ruddlesden–Popper n=2 bilayer nickelate.
- * Idealized I4/mmm model (ambient teaching coordinates) from
- * common single-crystal refinements (a≈3.835, c≈20.52 Å).
- * Bilayer NiO₆ octahedra separated by rock-salt LaO blocks.
+ * Idealized I4/mmm (high-symmetry teaching model).
+ *
+ *   a ≈ 3.835 Å, c ≈ 20.52 Å, Z = 2 → La₆ Ni₄ O₁₄
+ *
+ * Corrected z-coordinates so La and apical O do not collide:
+ *   Ni–O₆: 4 eq O1 + outer apical O2 + inner apical O3
+ *   La1 well above O2 (rock-salt block)
  */
 const a = 3.835;
 const c = 20.519;
 
-// I4/mmm sites expanded to full cell
-function expandI4mmm(): Site[] {
-  const sites: Site[] = [];
+function wrap01(v: number): number {
+  const r = v % 1;
+  return r < 0 ? r + 1 : r;
+}
 
-  // La1 4e (0,0,z) z≈0.179
-  const zLa1 = 0.1792;
-  // La2 2b (0,0,1/2)
-  // Ni 4e (0,0,z) z≈0.0965
-  const zNi = 0.0965;
-  // O1 equatorial 8g (0,1/2,z) z≈0.0965
-  // O2 apical outer 4e (0,0,z) z≈0.204
-  const zO2 = 0.2040;
-  // O3 inner apical / bridge 2a (0,0,0)
-
-  const add = (
-    element: Site['element'],
-    fracs: [number, number, number][],
-    label: string,
-  ) => {
-    for (const f of fracs) {
-      sites.push({
-        element,
-        frac: [
-          ((f[0] % 1) + 1) % 1,
-          ((f[1] % 1) + 1) % 1,
-          ((f[2] % 1) + 1) % 1,
-        ],
-        label,
-      });
+function uniqueFrac(list: [number, number, number][]): [number, number, number][] {
+  const s = new Set<string>();
+  const out: [number, number, number][] = [];
+  for (const p of list) {
+    const q: [number, number, number] = [
+      wrap01(p[0]),
+      wrap01(p[1]),
+      wrap01(p[2]),
+    ];
+    const key = q.map((v) => v.toFixed(5)).join(',');
+    if (!s.has(key)) {
+      s.add(key);
+      out.push(q);
     }
-  };
+  }
+  return out;
+}
 
-  // 4e: (0,0,z) (0,0,-z) (1/2,1/2,z) (1/2,1/2,-z)
-  const e = (z: number): [number, number, number][] => [
-    [0, 0, z],
-    [0, 0, 1 - z],
-    [0.5, 0.5, z],
-    [0.5, 0.5, 1 - z],
-  ];
+function expandI4mmm(): Site[] {
+  // RP n=2 ideal I4/mmm (Sr₃Ti₂O₇-type z's adapted for La₃Ni₂O₇)
+  const zLa1 = 0.323; // rock-salt La — well separated from apical O
+  const zNi = 0.094;
+  const zO2 = 0.194; // outer apical O (between Ni and La1)
+  // O1 equatorial: same z as Ni
+  // O3 inner apical / bilayer bridge: 2a (0,0,0)
 
-  // 2b: (0,0,1/2) (1/2,1/2,0) — wait 2b is (0,0,1/2) and (1/2,1/2,0)? 
-  // I4/mmm 2b: 0,0,1/2 and 1/2,1/2,0
-  const b: [number, number, number][] = [
-    [0, 0, 0.5],
-    [0.5, 0.5, 0],
-  ];
+  // 4e (I4/mmm): (0,0,z) (0,0,−z) (½,½,½+z) (½,½,½−z)
+  // NOTE: body-center shifts z by ½ — not (½,½,±z).
+  const wyck4e = (z: number): [number, number, number][] =>
+    uniqueFrac([
+      [0, 0, z],
+      [0, 0, -z],
+      [0.5, 0.5, 0.5 + z],
+      [0.5, 0.5, 0.5 - z],
+    ]);
 
-  // 2a: 0,0,0 and 1/2,1/2,1/2
-  const aa: [number, number, number][] = [
+  // 2a
+  const wyck2a: [number, number, number][] = [
     [0, 0, 0],
     [0.5, 0.5, 0.5],
   ];
 
-  // 8g: (0,1/2,z) + I4/mmm equivalents
-  const g = (z: number): [number, number, number][] => [
-    [0, 0.5, z],
-    [0.5, 0, z],
-    [0, 0.5, 1 - z],
-    [0.5, 0, 1 - z],
-    [0.5, 0, z + 0.5 > 1 ? z - 0.5 : z + 0.5], // better explicit:
-    // Full 8g under I4/mmm:
-    // (0, 1/2, z), (1/2, 0, z), (0, 1/2, -z), (1/2, 0, -z)
-    // + (1/2,0,1/2+z) etc from body center — body center is already in e for some
+  // 2b
+  const wyck2b: [number, number, number][] = [
+    [0, 0, 0.5],
+    [0.5, 0.5, 0],
   ];
 
-  // Clean 8g list
-  const g8 = (z: number): [number, number, number][] => {
-    const raw: [number, number, number][] = [
+  // 8g (0, ½, z)
+  const wyck8g = (z: number): [number, number, number][] =>
+    uniqueFrac([
       [0, 0.5, z],
       [0.5, 0, z],
       [0, 0.5, -z],
@@ -85,32 +77,24 @@ function expandI4mmm(): Site[] {
       [0, 0.5, 0.5 + z],
       [0.5, 0, 0.5 - z],
       [0, 0.5, 0.5 - z],
-    ];
-    const seen = new Set<string>();
-    const out: [number, number, number][] = [];
-    for (const p of raw) {
-      const q: [number, number, number] = [
-        ((p[0] % 1) + 1) % 1,
-        ((p[1] % 1) + 1) % 1,
-        ((p[2] % 1) + 1) % 1,
-      ];
-      const k = q.map((v) => v.toFixed(4)).join(',');
-      if (!seen.has(k)) {
-        seen.add(k);
-        out.push(q);
-      }
-    }
-    return out;
+    ]);
+
+  const sites: Site[] = [];
+  const push = (
+    element: Site['element'],
+    fracs: [number, number, number][],
+    label: string,
+  ) => {
+    for (const frac of fracs) sites.push({ element, frac, label });
   };
 
-  add('La', e(zLa1), 'La1');
-  add('La', b, 'La2');
-  add('Ni', e(zNi), 'Ni');
-  add('O', g8(zNi), 'O1');
-  add('O', e(zO2), 'O2');
-  add('O', aa, 'O3');
+  push('La', wyck4e(zLa1), 'La1'); // 4
+  push('La', wyck2b, 'La2'); // 2
+  push('Ni', wyck4e(zNi), 'Ni'); // 4
+  push('O', wyck8g(zNi), 'O1'); // 8 equatorial
+  push('O', wyck4e(zO2), 'O2'); // 4 outer apical
+  push('O', wyck2a, 'O3'); // 2 inner apical
 
-  void g;
   return sites;
 }
 
@@ -129,10 +113,11 @@ export const La3Ni2O7: CrystalStructure = {
     gamma: 90,
   },
   sites: expandI4mmm(),
-  polyhedraCenters: ['Ni', 'La'],
+  // NiO₆ only by default (clear bilayer octahedra)
+  polyhedraCenters: ['Ni'],
   description:
-    'Ruddlesden–Popper bilayer: two corner-sharing NiO₆ sheets per block, stacked with rock-salt LaO layers. High-pressure superconductivity host.',
+    'Ruddlesden–Popper bilayer: two corner-sharing NiO₆ sheets per block, stacked with rock-salt LaO layers.',
   descriptionZh:
-    'Ruddlesden–Popper 双层结构：每个结构块含两层共顶 NiO₆，由岩盐型 LaO 层分隔；高压超导体母相。',
-  references: ['RP n=2 nickelate literature, I4/mmm model'],
+    'Ruddlesden–Popper 双层结构：每个结构块含两层共顶 NiO₆，由岩盐型 LaO 层分隔。',
+  references: ['RP n=2 I4/mmm ideal model (Sr₃Ti₂O₇-type z)'],
 };
