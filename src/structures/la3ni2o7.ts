@@ -1,123 +1,154 @@
+import { wrap01 } from '../crystal/geometry';
 import type { CrystalStructure, Site } from '../crystal/types';
 
 /**
- * La₃Ni₂O₇ — Ruddlesden–Popper n=2 bilayer nickelate.
- * Idealized I4/mmm (high-symmetry teaching model).
+ * La₃Ni₂O₇ — High-Pressure Bilayer Ruddlesden-Popper Nickelate Superconductor
+ * Sun et al., Nature 621, 493–498 (2023).
  *
- *   a ≈ 3.835 Å, c ≈ 20.52 Å, Z = 2 → La₆ Ni₄ O₁₄
- *
- * Corrected z-coordinates so La and apical O do not collide:
- *   Ni–O₆: 4 eq O1 + outer apical O2 + inner apical O3
- *   La1 well above O2 (rock-salt block)
+ * Exact √2 × √2 × 1 orthorhombic supercell (Z = 4, La₁₂ Ni₈ O₂₈):
+ *   0 GPa ≤ P < 14 GPa : Amam (No. 63), out-of-phase NiO₆ octahedral tilting (φ = 6.0° → 0°)
+ *   P ≥ 14 GPa         : Fmmm (No. 69), straightened 180° Ni–O(ap)–Ni apical bridge, Tc ≈ 80 K
  */
-const a = 3.835;
-const c = 20.519;
+export function buildLa3Ni2O7(pressureGPa = 0): CrystalStructure {
+  const P = Math.max(0, Math.min(20, pressureGPa));
+  const t = Math.max(0, Math.min(1, P / 14));
+  const tiltFactor = P < 14 ? Math.sqrt(1 - t) : 0;
 
-function wrap01(v: number): number {
-  const r = v % 1;
-  return r < 0 ? r + 1 : r;
-}
-
-function uniqueFrac(list: [number, number, number][]): [number, number, number][] {
-  const s = new Set<string>();
-  const out: [number, number, number][] = [];
-  for (const p of list) {
-    const q: [number, number, number] = [
-      wrap01(p[0]),
-      wrap01(p[1]),
-      wrap01(p[2]),
-    ];
-    const key = q.map((v) => v.toFixed(5)).join(',');
-    if (!s.has(key)) {
-      s.add(key);
-      out.push(q);
-    }
+  let a: number;
+  let b: number;
+  let c: number;
+  if (P <= 14) {
+    a = 5.396 + (5.289 - 5.396) * t;
+    b = 5.449 + (5.218 - 5.449) * t;
+    c = 20.516 + (19.734 - 20.516) * t;
+  } else {
+    const u = Math.max(0, Math.min(1, (P - 14) / 16));
+    a = 5.289 + (5.16 - 5.289) * u;
+    b = 5.218 + (5.09 - 5.218) * u;
+    c = 19.734 + (19.05 - 19.734) * u;
   }
-  return out;
-}
 
-function expandI4mmm(): Site[] {
-  // RP n=2 ideal I4/mmm (Sr₃Ti₂O₇-type z's adapted for La₃Ni₂O₇)
-  const zLa1 = 0.323; // rock-salt La — well separated from apical O
-  const zNi = 0.094;
-  const zO2 = 0.194; // outer apical O (between Ni and La1)
-  // O1 equatorial: same z as Ni
-  // O3 inner apical / bilayer bridge: 2a (0,0,0)
+  const phiDeg = 6.0 * tiltFactor;
+  const phi = (phiDeg * Math.PI) / 180;
+  const tanPhi = Math.tan(phi);
 
-  // 4e (I4/mmm): (0,0,z) (0,0,−z) (½,½,½+z) (½,½,½−z)
-  // NOTE: body-center shifts z by ½ — not (½,½,±z).
-  const wyck4e = (z: number): [number, number, number][] =>
-    uniqueFrac([
-      [0, 0, z],
-      [0, 0, -z],
-      [0.5, 0.5, 0.5 + z],
-      [0.5, 0.5, 0.5 - z],
-    ]);
+  const zNi = 0.0972 - 0.0012 * t;
+  const zO2 = 0.2035 - 0.002 * t;
+  const zLa2 = 0.3204 + 0.001 * t;
 
-  // 2a
-  const wyck2a: [number, number, number][] = [
-    [0, 0, 0],
-    [0.5, 0.5, 0.5],
-  ];
+  const dApInZ = zNi * c;
+  const dApOutZ = (zO2 - zNi) * c;
 
-  // 2b
-  const wyck2b: [number, number, number][] = [
-    [0, 0, 0.5],
-    [0.5, 0.5, 0],
-  ];
-
-  // 8g (0, ½, z)
-  const wyck8g = (z: number): [number, number, number][] =>
-    uniqueFrac([
-      [0, 0.5, z],
-      [0.5, 0, z],
-      [0, 0.5, -z],
-      [0.5, 0, -z],
-      [0.5, 0, 0.5 + z],
-      [0, 0.5, 0.5 + z],
-      [0.5, 0, 0.5 - z],
-      [0, 0.5, 0.5 - z],
-    ]);
+  const dy3 = (dApInZ * tanPhi) / b;
+  const dy2 = (dApOutZ * tanPhi) / b;
+  const dz1 = ((b / 4) * tanPhi) / c;
 
   const sites: Site[] = [];
   const push = (
-    element: Site['element'],
-    fracs: [number, number, number][],
+    element: string,
+    frac: [number, number, number],
     label: string,
+    wyckoff: string,
   ) => {
-    for (const frac of fracs) sites.push({ element, frac, label });
+    sites.push({
+      element,
+      frac: [wrap01(frac[0]), wrap01(frac[1]), wrap01(frac[2])],
+      label,
+      wyckoff,
+    });
   };
 
-  push('La', wyck4e(zLa1), 'La1'); // 4
-  push('La', wyck2b, 'La2'); // 2
-  push('Ni', wyck4e(zNi), 'Ni'); // 4
-  push('O', wyck8g(zNi), 'O1'); // 8 equatorial
-  push('O', wyck4e(zO2), 'O2'); // 4 outer apical
-  push('O', wyck2a, 'O3'); // 2 inner apical
+  // 4 bilayer blocks (bx, by, bz, sgn)
+  const blocks: [number, number, number, number][] = [
+    [0, 0, 0, 1],
+    [0.5, 0.5, 0, -1],
+    [0, 0.5, 0.5, 1],
+    [0.5, 0, 0.5, -1],
+  ];
 
-  return sites;
+  for (const [bx, by, bz, sgn] of blocks) {
+    // La1 (inner bilayer perovskite A-site, 4b)
+    push('La', [bx, by, bz + 0.5], 'La1', '4b');
+    // La2 (outer rock-salt layer, 8i)
+    push('La', [bx, by, bz + zLa2], 'La2', '8i');
+    push('La', [bx, by, bz - zLa2], 'La2', '8i');
+    // Ni (bilayer centers, 8i)
+    push('Ni', [bx, by, bz + zNi], 'Ni', '8i');
+    push('Ni', [bx, by, bz - zNi], 'Ni', '8i');
+    // O3 (inner apical bridge between bilayer Ni sheets, 4a)
+    push('O', [bx, by + sgn * dy3, bz], 'O3', '4a');
+    // O2 (outer apical oxygen facing rock-salt LaO, 8i)
+    push('O', [bx, by - sgn * dy2, bz + zO2], 'O2', '8i');
+    push('O', [bx, by - sgn * dy2, bz - zO2], 'O2', '8i');
+  }
+
+  // Equatorial O1 (16 sites)
+  for (const bz of [0, 0.5]) {
+    const yPlus = bz;
+    for (const fx of [0.25, 0.75]) {
+      for (const fy of [0.25, 0.75]) {
+        const relY = (((fy - yPlus) % 1) + 1) % 1;
+        const ySign = Math.abs(relY - 0.25) < 0.01 ? 1 : -1;
+        push('O', [fx, fy, bz + zNi + ySign * dz1], 'O1', '16k');
+        push('O', [fx, fy, bz - zNi - ySign * dz1], 'O1', '16k');
+      }
+    }
+  }
+
+  // Exact analytical bond lengths & apical bridge angle from cell geometry
+  const dNiO3 = Math.hypot(dy3 * b, dApInZ);
+  const dNiO2 = Math.hypot(dy2 * b, dApOutZ);
+  const dNiO1 = Math.hypot(a / 4, b / 4, dz1 * c);
+  const angleNiO3Ni = 180 - 2 * phiDeg;
+  const isSC = P >= 14;
+
+  return {
+    id: 'la3ni2o7',
+    formula: 'La₃Ni₂O₇',
+    formulaPlain: 'La3Ni2O7',
+    name: 'Bilayer Nickelate Superconductor',
+    nameZh: '双层镍酸盐高温超导体',
+    spaceGroup: isSC ? 'Fmmm (69) · SC Tc ≈ 80 K' : 'Amam (63)',
+    spaceGroupNumber: isSC ? 69 : 63,
+    z: 4,
+    lattice: { a, b, c, alpha: 90, beta: 90, gamma: 90 },
+    sites,
+    polyhedraCenters: ['Ni'],
+    defaultBondCenters: ['Ni'],
+    description: isSC
+      ? 'High-pressure Fmmm superconducting phase (P ≥ 14 GPa, Tc ≈ 80 K): NiO₆ octahedra straighten to an exact 180° Ni–O3–Ni apical bridge, metallizing the Ni 3dz² σ-bonding band.'
+      : 'Ambient Amam Ruddlesden–Popper n=2 bilayer nickelate: corner-sharing NiO₆ bilayers separated by rock-salt LaO slabs exhibit out-of-phase tilting (∠Ni–O3–Ni = 168.0° at 0 GPa).',
+    descriptionZh: isSC
+      ? '高压 Fmmm 超导相（P ≥ 14 GPa，Tc ≈ 80 K）：NiO₆ 八面体顶角桥键拉直为 180°，Ni 3dz² σ 成键带金属化并诱发 80 K 高温超导。'
+      : '常压 Amam 双层 Ruddlesden–Popper 镍酸盐：双层共顶 NiO₆ 八面体与岩盐型 LaO 层交替堆叠，常压下存在反相倾斜（0 GPa 时 ∠Ni–O3–Ni = 168.0°）。',
+    references: [
+      'Sun et al., Nature 621, 493–498 (2023): Signatures of superconductivity near 80 K in a nickelate under high pressure',
+    ],
+    defaultView: 'iso',
+    liveMetrics: [
+      {
+        labelEn: '∠Ni–O(ap)–Ni',
+        labelZh: '顶角键角',
+        value: `${angleNiO3Ni.toFixed(1)}°`,
+        accent: isSC ? 'sc' : 'default',
+      },
+      {
+        labelEn: 'd(Ni–O3) in',
+        labelZh: '内顶氧键长',
+        value: `${dNiO3.toFixed(3)} Å`,
+      },
+      {
+        labelEn: 'd(Ni–O2) out',
+        labelZh: '外顶氧键长',
+        value: `${dNiO2.toFixed(3)} Å`,
+      },
+      {
+        labelEn: 'd(Ni–O1) eq',
+        labelZh: '赤道键长',
+        value: `${dNiO1.toFixed(3)} Å`,
+      },
+    ],
+  };
 }
 
-export const La3Ni2O7: CrystalStructure = {
-  id: 'la3ni2o7',
-  formula: 'La₃Ni₂O₇',
-  name: 'Bilayer nickelate (RP n=2)',
-  nameZh: '双层镍酸盐 (RP n=2)',
-  spaceGroup: 'I4/mmm (139) idealized',
-  lattice: {
-    a,
-    b: a,
-    c,
-    alpha: 90,
-    beta: 90,
-    gamma: 90,
-  },
-  sites: expandI4mmm(),
-  // NiO₆ only by default (clear bilayer octahedra)
-  polyhedraCenters: ['Ni'],
-  description:
-    'Ruddlesden–Popper bilayer: two corner-sharing NiO₆ sheets per block, stacked with rock-salt LaO layers.',
-  descriptionZh:
-    'Ruddlesden–Popper 双层结构：每个结构块含两层共顶 NiO₆，由岩盐型 LaO 层分隔。',
-  references: ['RP n=2 I4/mmm ideal model (Sr₃Ti₂O₇-type z)'],
-};
+export const La3Ni2O7: CrystalStructure = buildLa3Ni2O7(0);

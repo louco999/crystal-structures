@@ -1,107 +1,89 @@
+import { wrap01 } from '../crystal/geometry';
 import type { CrystalStructure, Site } from '../crystal/types';
 
 /**
- * Mn₂FeNbO₆ — LiNbO₃-type polar structure (R3c, hexagonal).
- * After Li et al., Chem. Mater. 2013 (Mn₂FeMO₆, M=Nb,Ta).
+ * Mn₂FeNbO₆ — Polar LiNbO₃-type multiferroic oxide.
+ * Li et al., Chem. Mater. 25, 3601–3608 (2013) (Mn₂FeMO₆, M = Nb, Ta).
  *
- * Z = 3 for Mn₂FeNbO₆ in the hexagonal cell:
- *   Mn₆ Fe₃ Nb₃ O₁₈  (Fe/Nb ordered on alternating B sites for clarity)
+ * TRUE R3c (No. 161, obverse hexagonal) symmetry operations:
+ *   6 point/glide generators:
+ *     (x, y, z), (-y, x-y, z), (y-x, -x, z),
+ *     (-y, -x, z+1/2), (y-x, y, z+1/2), (x, x-y, z+1/2)
+ *   × 3 R-centering translations:
+ *     (0, 0, 0), (2/3, 1/3, 1/3), (1/3, 2/3, 2/3)
  *
- * a ≈ 5.274 Å, c ≈ 14.02 Å
+ * Z = 3 → Mn₆ Fe₃ Nb₃ O₁₈ (a = b = 5.274 Å, c = 14.020 Å, γ = 120°).
+ * Note: Ordered Fe/Nb alternation on the 6a B-site sublattice lowers R3c → R3.
  */
 const a = 5.274;
 const c = 14.02;
 
-function wrap(p: [number, number, number]): [number, number, number] {
-  return [
-    ((p[0] % 1) + 1) % 1,
-    ((p[1] % 1) + 1) % 1,
-    ((p[2] % 1) + 1) % 1,
-  ];
-}
+const R_SHIFTS: [number, number, number][] = [
+  [0, 0, 0],
+  [2 / 3, 1 / 3, 1 / 3],
+  [1 / 3, 2 / 3, 2 / 3],
+];
 
-function unique(list: [number, number, number][]): [number, number, number][] {
-  const s = new Set<string>();
+function applyR3cGenerators(
+  x: number,
+  y: number,
+  z: number,
+): [number, number, number][] {
+  const base: [number, number, number][] = [
+    [x, y, z],
+    [-y, x - y, z],
+    [y - x, -x, z],
+    [-y, -x, z + 0.5],
+    [y - x, y, z + 0.5],
+    [x, x - y, z + 0.5],
+  ];
   const out: [number, number, number][] = [];
-  for (const p of list) {
-    const q = wrap(p);
-    const k = q.map((v) => v.toFixed(5)).join(',');
-    if (!s.has(k)) {
-      s.add(k);
-      out.push(q);
+  const seen = new Set<string>();
+  for (const [rx, ry, rz] of R_SHIFTS) {
+    for (const [gx, gy, gz] of base) {
+      const q: [number, number, number] = [
+        wrap01(gx + rx),
+        wrap01(gy + ry),
+        wrap01(gz + rz),
+      ];
+      const key = `${Math.round(q[0] * 10000)},${Math.round(q[1] * 10000)},${Math.round(q[2] * 10000)}`;
+      if (!seen.has(key)) {
+        seen.add(key);
+        out.push(q);
+      }
     }
   }
   return out;
 }
 
-/**
- * Classic LiNbO₃ R3c hexagonal coordinates (Wyckoff):
- *  Mn (6a): 0, 0, z   with z ≈ 0.282
- *  B  (6a): 0, 0, 0
- *  O (18b): x, y, z
- *
- * R lattice translations + 3₁ screw / c-glide generate the full set.
- */
-function expandR3c(): Site[] {
-  const zMn = 0.282;
-  const ox = 0.0492;
-  const oy = 0.3446;
-  const oz = 0.0647;
-
-  // R-centering
-  const R: [number, number, number][] = [
-    [0, 0, 0],
-    [2 / 3, 1 / 3, 1 / 3],
-    [1 / 3, 2 / 3, 2 / 3],
-  ];
-
-  // 6a: (0,0,z) and (0,0,z+1/2) under R3c, × R
-  const wyck6a = (z: number) =>
-    unique(
-      R.flatMap(([rx, ry, rz]) => [
-        [rx, ry, rz + z] as [number, number, number],
-        [rx, ry, rz + z + 0.5] as [number, number, number],
-      ]),
-    );
-
-  /**
-   * 18b oxygen general position in R3c (hexagonal).
-   * Generators: 3-fold about c, c-glide (x,y,z)→(-y,-x,z+1/2), R lattice.
-   */
-  const o0: [number, number, number][] = [
-    [ox, oy, oz],
-    [-oy, ox - oy, oz],
-    [oy - ox, -ox, oz],
-    // c-glide related (approx R3c set used in LiNbO3 CIFs)
-    [-ox, -oy, oz + 0.5],
-    [oy, oy - ox, oz + 0.5],
-    [ox - oy, ox, oz + 0.5],
-  ];
-
-  const oxygens = unique(
-    R.flatMap(([rx, ry, rz]) =>
-      o0.map(([x, y, z]) => [x + rx, y + ry, z + rz] as [number, number, number]),
-    ),
-  );
-
+function buildSites(): Site[] {
   const sites: Site[] = [];
 
-  for (const f of wyck6a(zMn)) {
-    sites.push({ element: 'Mn', frac: f, label: 'Mn' });
+  // Mn (6a): (0, 0, 0.2829) -> 6 sites
+  for (const frac of applyR3cGenerators(0, 0, 0.2829)) {
+    sites.push({ element: 'Mn', frac, label: 'Mn', wyckoff: '6a' });
   }
 
-  // B site at z=0: alternate Fe / Nb so both cations are visible
-  const bSites = wyck6a(0);
-  bSites.forEach((f, i) => {
+  // B-site (6a): (0, 0, 0) -> ordered Fe on (0,0,0)+R, Nb on (0,0,1/2)+R
+  // Preserves R-centering (subspace group R3) while revealing Fe/Nb octahedra cleanly
+  for (const [rx, ry, rz] of R_SHIFTS) {
     sites.push({
-      element: i % 2 === 0 ? 'Fe' : 'Nb',
-      frac: f,
-      label: i % 2 === 0 ? 'Fe' : 'Nb',
+      element: 'Fe',
+      frac: [wrap01(rx), wrap01(ry), wrap01(rz)],
+      label: 'Fe',
+      wyckoff: '3a (B)',
     });
-  });
+    sites.push({
+      element: 'Nb',
+      frac: [wrap01(rx), wrap01(ry), wrap01(rz + 0.5)],
+      label: 'Nb',
+      wyckoff: '3a (B)',
+    });
+  }
 
-  for (const f of oxygens) {
-    sites.push({ element: 'O', frac: f, label: 'O' });
+  // O (18b): (0.0492, 0.3446, 0.0647) -> 18 sites
+  for (const frac of applyR3cGenerators(0.0492, 0.3446, 0.0647)) {
+    sites.push({ element: 'O', frac, label: 'O', wyckoff: '18b' });
   }
 
   return sites;
@@ -110,9 +92,12 @@ function expandR3c(): Site[] {
 export const Mn2FeNbO6: CrystalStructure = {
   id: 'mn2fenbo6',
   formula: 'Mn₂FeNbO₆',
-  name: 'LiNbO₃-type manganite',
-  nameZh: '铌酸铁锰 (LiNbO₃ 型)',
-  spaceGroup: 'R3c (161)',
+  formulaPlain: 'Mn2FeNbO6',
+  name: 'Polar LiNbO₃-Type Multiferroic',
+  nameZh: '极性 LiNbO₃ 型多铁氧化物',
+  spaceGroup: 'R3c (161) [R3 B-ordered]',
+  spaceGroupNumber: 161,
+  z: 3,
   lattice: {
     a,
     b: a,
@@ -121,11 +106,34 @@ export const Mn2FeNbO6: CrystalStructure = {
     beta: 90,
     gamma: 120,
   },
-  sites: expandR3c(),
+  sites: buildSites(),
   polyhedraCenters: ['Mn', 'Fe', 'Nb'],
+  defaultBondCenters: ['Mn', 'Fe', 'Nb'],
+  polarizationAxis: [0, 0, 1],
   description:
-    'Polar LiNbO₃-type oxide: face/edge-sharing octahedra with Mn on A and Fe/Nb on B. Multiferroic candidate (Li et al. 2013).',
+    'Polar corundum-derivative LiNbO₃-type multiferroic: face- and corner-sharing MnO₆ (A-site) and (Fe/Nb)O₆ (B-site) octahedra displaced along [001] generate spontaneous polarization P ∥ [001]. B-site Fe/Nb ordering illustrated here lowers R3c → R3.',
   descriptionZh:
-    '极性 LiNbO₃ 型结构：Mn 占据 A 位八面体，Fe/Nb 占据 B 位；多铁候选材料。',
-  references: ['Li et al., Chem. Mater. 2013, Mn₂FeMO₆'],
+    '极性 LiNbO₃ 型多铁氧化物：A 位 MnO₆ 与 B 位 (Fe/Nb)O₆ 共面/共顶八面体沿 c 轴极性位移产生自发极化 P ∥ [001]。注：图中 B 位 Fe/Nb 交替有序排布将对称性由 R3c 降至 R3。',
+  references: [
+    'Li et al., Chem. Mater. 25, 3601–3608 (2013): Polar Magnets Mn₂FeMO₆ (M = Nb, Ta)',
+  ],
+  defaultView: 'iso',
+  liveMetrics: [
+    {
+      labelEn: 'Mn–O (3+3)',
+      labelZh: 'Mn–O 键长',
+      value: '2.116 / 2.278 Å',
+    },
+    {
+      labelEn: 'Fe/Nb–O (3+3)',
+      labelZh: 'B位键长',
+      value: '1.929 / 2.152 Å',
+    },
+    {
+      labelEn: 'Polarization',
+      labelZh: '自发极化',
+      value: 'P ∥ [001]',
+      accent: 'polar',
+    },
+  ],
 };
