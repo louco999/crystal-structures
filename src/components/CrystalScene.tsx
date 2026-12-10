@@ -40,6 +40,7 @@ import { emitCameraSync } from '../utils/cameraSync';
 import { StudioEnv } from './StudioEnv';
 
 const UP_Y = new THREE.Vector3(0, 1, 0);
+const ORIGIN = new THREE.Vector3(0, 0, 0);
 
 /**
  * Instanced glossy ceramic/metallic atoms separated into Anions (porcelain)
@@ -101,9 +102,8 @@ function InstancedAtoms({
           palette={palette}
           radiusFn={computeRadius}
           metalness={0.08}
-          roughness={0.22}
-          clearcoat={0.78}
-          clearcoatRoughness={0.12}
+          roughness={0.24}
+          envMapIntensity={1.08}
           onPick={onPick}
         />
       )}
@@ -112,10 +112,9 @@ function InstancedAtoms({
           items={cations}
           palette={palette}
           radiusFn={computeRadius}
-          metalness={0.34}
-          roughness={0.22}
-          clearcoat={0.58}
-          clearcoatRoughness={0.16}
+          metalness={0.38}
+          roughness={0.24}
+          envMapIntensity={1.1}
           onPick={onPick}
         />
       )}
@@ -129,8 +128,7 @@ function AtomBatch({
   radiusFn,
   metalness,
   roughness,
-  clearcoat,
-  clearcoatRoughness,
+  envMapIntensity,
   onPick,
 }: {
   items: CartAtom[];
@@ -138,12 +136,12 @@ function AtomBatch({
   radiusFn: (a: CartAtom) => number;
   metalness: number;
   roughness: number;
-  clearcoat: number;
-  clearcoatRoughness: number;
+  envMapIntensity: number;
   onPick: (id: string) => void;
 }) {
+  const { invalidate } = useThree();
   const meshRef = useRef<THREE.InstancedMesh>(null);
-  const sphereGeo = useMemo(() => new THREE.SphereGeometry(1, 30, 24), []);
+  const sphereGeo = useMemo(() => new THREE.SphereGeometry(1, 24, 18), []);
 
   useEffect(() => () => sphereGeo.dispose(), [sphereGeo]);
 
@@ -167,7 +165,8 @@ function AtomBatch({
     mesh.instanceMatrix.needsUpdate = true;
     if (mesh.instanceColor) mesh.instanceColor.needsUpdate = true;
     mesh.computeBoundingSphere();
-  }, [items, palette, radiusFn]);
+    invalidate();
+  }, [items, palette, radiusFn, invalidate]);
 
   const handleClick = (e: ThreeEvent<MouseEvent>) => {
     e.stopPropagation();
@@ -190,13 +189,11 @@ function AtomBatch({
         document.body.style.cursor = 'auto';
       }}
     >
-      <meshPhysicalMaterial
+      <meshStandardMaterial
         color="#ffffff"
         metalness={metalness}
         roughness={roughness}
-        clearcoat={clearcoat}
-        clearcoatRoughness={clearcoatRoughness}
-        envMapIntensity={1.15}
+        envMapIntensity={envMapIntensity}
       />
     </instancedMesh>
   );
@@ -216,9 +213,10 @@ function TwoToneBonds({
   radius: number;
   palette: PaletteId;
 }) {
+  const { invalidate } = useThree();
   const count = bonds.length * 2;
   const meshRef = useRef<THREE.InstancedMesh>(null);
-  const cylGeo = useMemo(() => new THREE.CylinderGeometry(1, 1, 1, 12, 1), []);
+  const cylGeo = useMemo(() => new THREE.CylinderGeometry(1, 1, 1, 10, 1), []);
 
   useEffect(() => () => cylGeo.dispose(), [cylGeo]);
 
@@ -271,7 +269,8 @@ function TwoToneBonds({
     mesh.instanceMatrix.needsUpdate = true;
     if (mesh.instanceColor) mesh.instanceColor.needsUpdate = true;
     mesh.computeBoundingSphere();
-  }, [bonds, count, radius, palette]);
+    invalidate();
+  }, [bonds, count, radius, palette, invalidate]);
 
   if (count === 0) return null;
 
@@ -281,12 +280,10 @@ function TwoToneBonds({
       ref={meshRef}
       args={[cylGeo, undefined, count]}
     >
-      <meshPhysicalMaterial
+      <meshStandardMaterial
         color="#ffffff"
-        metalness={0.22}
+        metalness={0.28}
         roughness={0.28}
-        clearcoat={0.45}
-        clearcoatRoughness={0.2}
         envMapIntensity={1.0}
       />
     </instancedMesh>
@@ -374,21 +371,19 @@ function PolyhedraLayer({
   return (
     <group>
       <mesh geometry={faceGeo} renderOrder={2}>
-        <meshPhysicalMaterial
+        <meshStandardMaterial
           vertexColors
           transparent={!isOpaque}
           opacity={opacity}
-          metalness={0.1}
+          metalness={0.08}
           roughness={0.28}
-          clearcoat={0.55}
-          clearcoatRoughness={0.22}
           flatShading
           side={THREE.DoubleSide}
           depthWrite={opacity > 0.78}
           polygonOffset
           polygonOffsetFactor={1}
           polygonOffsetUnits={1}
-          envMapIntensity={1.05}
+          envMapIntensity={1.0}
         />
       </mesh>
       {showEdges && (
@@ -586,22 +581,12 @@ function PolarizationArrow({
   return (
     <group>
       <mesh position={arrow.mid} quaternion={arrow.quat}>
-        <cylinderGeometry args={[0.11, 0.11, shaftLen, 16]} />
-        <meshPhysicalMaterial
-          color={col}
-          metalness={0.25}
-          roughness={0.25}
-          clearcoat={0.6}
-        />
+        <cylinderGeometry args={[0.11, 0.11, shaftLen, 12]} />
+        <meshStandardMaterial color={col} metalness={0.28} roughness={0.26} />
       </mesh>
       <mesh position={arrow.end} quaternion={arrow.quat}>
-        <coneGeometry args={[0.28, 0.76, 18]} />
-        <meshPhysicalMaterial
-          color={col}
-          metalness={0.25}
-          roughness={0.22}
-          clearcoat={0.6}
-        />
+        <coneGeometry args={[0.28, 0.76, 14]} />
+        <meshStandardMaterial color={col} metalness={0.28} roughness={0.24} />
       </mesh>
       <Html
         position={[arrow.mid[0] + 0.65, arrow.mid[1], arrow.mid[2]]}
@@ -806,13 +791,14 @@ function SceneController({
   data: CrystalComputedData;
   theme: ThemeId;
 }) {
-  const { camera, gl, scene, size } = useThree();
+  const { camera, gl, scene, size, invalidate } = useThree();
   const controlsRef = useRef<OrbitControlsImpl | null>(null);
 
   const projectionMode = useAppStore((s) => s.projectionMode);
   const viewPreset = useAppStore((s) => s.viewPreset);
   const cameraTrigger = useAppStore((s) => s.cameraTrigger);
   const autoRotate = useAppStore((s) => s.autoRotate);
+  const isPlayingSweep = useAppStore((s) => s.isPlayingSweep);
 
   // Smooth camera transition targets
   const animGoal = useRef<{
@@ -821,9 +807,19 @@ function SceneController({
     active: boolean;
   }>({
     pos: new THREE.Vector3(16, 8, 12),
-    zoom: 28,
+    zoom: 21,
     active: false,
   });
+
+  // Strict dirty-check cache to prevent idle 60 Hz camera sync emissions
+  const lastSyncRef = useRef<{
+    qx: number;
+    qy: number;
+    qz: number;
+    qw: number;
+    pxPerA: number;
+    initialized: boolean;
+  }>({ qx: 0, qy: 0, qz: 0, qw: 1, pxPerA: -1, initialized: false });
 
   const latestRadiusRef = useRef(data.boundingRadius);
   const latestLatticeRef = useRef(data.structure.lattice);
@@ -839,15 +835,12 @@ function SceneController({
   ) => {
     const minDim = Math.max(240, Math.min(vp.width, vp.height));
     const aspectC = lattice.c / Math.max(lattice.a, lattice.b, 1);
-    // Give generous vertical breathing margin between top HUD/toolbar and bottom physics dock,
-    // especially for tall c-axis cells like La3Ni2O7 (c = 20.5 Å) and Mn2FeNbO6 (c = 14.0 Å).
     const fitFactor = aspectC > 1.6 ? 3.05 : 2.86;
     return minDim / (Math.max(4.2, radius) * fitFactor);
   };
 
   // Compute ideal fit distance & orthographic zoom ONLY when projection preset,
-  // explicit camera trigger, or structure ID changes (so pressure/inversion sliders
-  // never hijack the user's current camera orbit angle!).
+  // explicit camera trigger, or structure ID changes.
   useEffect(() => {
     const dir = getProjectionDirection(viewPreset, latestLatticeRef.current);
     const radius = Math.max(4.2, latestRadiusRef.current);
@@ -866,7 +859,8 @@ function SceneController({
       zoom: idealZoom,
       active: true,
     };
-  }, [viewPreset, cameraTrigger, data.structure.id]);
+    invalidate();
+  }, [viewPreset, cameraTrigger, data.structure.id, invalidate]);
 
   // Keep Orthographic / Perspective scale visually consistent when toggling mode
   useEffect(() => {
@@ -878,9 +872,18 @@ function SceneController({
       );
       camera.updateProjectionMatrix();
     }
-  }, [projectionMode, camera, size]);
+    lastSyncRef.current.initialized = false;
+    invalidate();
+  }, [projectionMode, camera, size, invalidate]);
 
-  // Register publication 2× / 4× WebGL capture hook
+  // Kick demand loop when autoRotate or sweep playback starts
+  useEffect(() => {
+    if (autoRotate || isPlayingSweep) {
+      invalidate();
+    }
+  }, [autoRotate, isPlayingSweep, invalidate]);
+
+  // Register publication 2× / 4× WebGL capture hook (renders synchronously before readback)
   useEffect(() => {
     registerSceneExporter((scale: number, bg: ExportBg) => {
       const prevBg = scene.background;
@@ -890,7 +893,6 @@ function SceneController({
       const prevDpr = gl.getPixelRatio();
 
       try {
-        // Set requested export background
         if (bg === 'transparent') {
           scene.background = null;
           gl.setClearColor(0x000000, 0);
@@ -902,7 +904,6 @@ function SceneController({
           gl.setClearColor(0x090d16, 1);
         }
 
-        // Clamp max dimension for safety across all GPUs (up to 4096-6144px)
         const maxDim = Math.min(gl.capabilities.maxTextureSize || 4096, 6144);
         const effScale = Math.min(
           scale,
@@ -912,7 +913,6 @@ function SceneController({
         gl.setSize(size.width, size.height, false);
         gl.render(scene, camera);
 
-        // Copy synchronously to an offscreen 2D canvas before restoring WebGL buffer
         const snap = document.createElement('canvas');
         snap.width = gl.domElement.width;
         snap.height = gl.domElement.height;
@@ -933,21 +933,24 @@ function SceneController({
     return () => registerSceneExporter(null);
   }, [gl, scene, camera, size.width, size.height]);
 
-  // Update background on theme change
+  // Update background on theme change and request a crisp redraw
   useEffect(() => {
     scene.background = new THREE.Color(
       theme === 'paper' ? '#ffffff' : '#090d16',
     );
-  }, [scene, theme]);
+    invalidate();
+  }, [scene, theme, invalidate]);
 
-  // Smooth camera transition + live Triad & Scale Bar sync
+  // Demand-driven camera transition + dirty-checked Triad & Scale Bar sync
   useFrame((_, dt) => {
     const controls = controlsRef.current;
+    const stepDt = Math.min(dt, 0.05);
+
     if (animGoal.current.active) {
-      const k = 1 - Math.exp(-dt * 9.5);
+      const k = 1 - Math.exp(-stepDt * 9.5);
       camera.position.lerp(animGoal.current.pos, k);
       if (controls) {
-        controls.target.lerp(new THREE.Vector3(0, 0, 0), k);
+        controls.target.lerp(ORIGIN, k);
       }
       if (camera instanceof THREE.OrthographicCamera) {
         camera.zoom = THREE.MathUtils.lerp(
@@ -972,38 +975,64 @@ function SceneController({
       controls?.update();
     }
 
+    // Request next frame ONLY when an active camera/physics animation is running
+    if (animGoal.current.active || autoRotate || isPlayingSweep) {
+      invalidate();
+    }
+
     // Compute exact live CSS pixels per Ångström for calibrated scale bar
     let pxPerA = 40;
     if (camera instanceof THREE.OrthographicCamera) {
-      // In R3F OrthographicCamera, visible world height = (top - bottom) / zoom = size.height / zoom
       pxPerA = camera.zoom;
     } else if (camera instanceof THREE.PerspectiveCamera) {
-      const dist = camera.position.distanceTo(
-        controls ? controls.target : new THREE.Vector3(),
-      );
+      const dist = camera.position.distanceTo(controls ? controls.target : ORIGIN);
       const visH = 2 * dist * Math.tan((camera.fov * Math.PI) / 360);
       pxPerA = size.height / Math.max(0.1, visH);
     }
 
-    setLivePixelsPerAngstrom(pxPerA);
-    emitCameraSync({
-      quaternion: camera.quaternion,
-      pixelsPerAngstrom: pxPerA,
-    });
+    // Strict dirty-check: emit ONLY when camera orientation or zoom actually changed
+    const q = camera.quaternion;
+    const prev = lastSyncRef.current;
+    const changed =
+      !prev.initialized ||
+      Math.abs(q.x - prev.qx) > 1e-4 ||
+      Math.abs(q.y - prev.qy) > 1e-4 ||
+      Math.abs(q.z - prev.qz) > 1e-4 ||
+      Math.abs(q.w - prev.qw) > 1e-4 ||
+      Math.abs(pxPerA - prev.pxPerA) > 1e-4;
+
+    if (changed) {
+      prev.qx = q.x;
+      prev.qy = q.y;
+      prev.qz = q.z;
+      prev.qw = q.w;
+      prev.pxPerA = pxPerA;
+      prev.initialized = true;
+      setLivePixelsPerAngstrom(pxPerA);
+      emitCameraSync({
+        quaternion: q,
+        pixelsPerAngstrom: pxPerA,
+      });
+    }
   });
 
-  // Cancel scripted glide immediately if user grabs the canvas
+  // Cancel scripted glide immediately if user grabs the canvas & trigger demand frames on orbit
   useEffect(() => {
     const ctrl = controlsRef.current;
     if (!ctrl) return;
     const stopAnim = () => {
       animGoal.current.active = false;
     };
+    const onChange = () => {
+      invalidate();
+    };
     ctrl.addEventListener('start', stopAnim);
+    ctrl.addEventListener('change', onChange);
     return () => {
       ctrl.removeEventListener('start', stopAnim);
+      ctrl.removeEventListener('change', onChange);
     };
-  }, [projectionMode]);
+  }, [projectionMode, invalidate]);
 
   return (
     <>
@@ -1042,21 +1071,28 @@ function SceneController({
 
 /** Optional pressure sweep animation loop (for La3Ni2O7 & ReO3 Play button). */
 function PressureSweepDriver() {
+  const { invalidate } = useThree();
   const isPlayingSweep = useAppStore((s) => s.isPlayingSweep);
   const structureId = useAppStore((s) => s.structureId);
   const setLa = useAppStore((s) => s.setLa3Ni2O7Pressure);
   const setRe = useAppStore((s) => s.setReO3Pressure);
   const phaseRef = useRef(0);
 
+  useEffect(() => {
+    if (isPlayingSweep) invalidate();
+  }, [isPlayingSweep, invalidate]);
+
   useFrame((_, dt) => {
     if (!isPlayingSweep) return;
-    phaseRef.current += dt * 0.42;
+    const stepDt = Math.min(dt, 0.05);
+    phaseRef.current += stepDt * 0.42;
     const wave = 0.5 - 0.5 * Math.cos(phaseRef.current);
     if (structureId === 'la3ni2o7') {
       setLa(Number((wave * 20).toFixed(2)));
     } else if (structureId === 'reo3') {
       setRe(Number((wave * 10).toFixed(2)));
     }
+    invalidate();
   });
 
   return null;
@@ -1064,6 +1100,7 @@ function PressureSweepDriver() {
 
 /** Inner 3D Crystal assembly. */
 function CrystalAssembly({ data }: { data: CrystalComputedData }) {
+  const { invalidate } = useThree();
   const theme = useAppStore((s) => s.theme);
   const nx = useAppStore((s) => s.nx);
   const ny = useAppStore((s) => s.ny);
@@ -1083,6 +1120,32 @@ function CrystalAssembly({ data }: { data: CrystalComputedData }) {
   const polyhedraElements = useAppStore((s) => s.polyhedraElements);
   const selectedAtomIds = useAppStore((s) => s.selectedAtomIds);
   const togglePickAtom = useAppStore((s) => s.togglePickAtom);
+
+  // Trigger a clean demand-mode frame whenever any visual state or structure data updates
+  useEffect(() => {
+    invalidate();
+  }, [
+    invalidate,
+    data,
+    theme,
+    nx,
+    ny,
+    nz,
+    renderStyle,
+    palette,
+    showAtoms,
+    showBonds,
+    showPolyhedra,
+    showPolyEdges,
+    showUnitCell,
+    showOriginAxes,
+    showPolarization,
+    atomScale,
+    bondRadius,
+    polyOpacity,
+    polyhedraElements,
+    selectedAtomIds,
+  ]);
 
   const polyhedraSet = useMemo(
     () => new Set(polyhedraElements),
@@ -1169,11 +1232,13 @@ export function CrystalScene({ data }: { data: CrystalComputedData }) {
   return (
     <Canvas
       className="crystal-canvas"
-      dpr={[1, 2]}
+      frameloop="demand"
+      dpr={[1, 1.5]}
       gl={{
         antialias: true,
         alpha: true,
-        preserveDrawingBuffer: true,
+        preserveDrawingBuffer: false,
+        powerPreference: 'high-performance',
         toneMapping: THREE.ACESFilmicToneMapping,
         toneMappingExposure: theme === 'paper' ? 1.04 : 1.12,
         outputColorSpace: THREE.SRGBColorSpace,

@@ -2,7 +2,7 @@ import { useEffect, useRef } from 'react';
 import * as THREE from 'three';
 import { getWorldLatticeBasis } from '../crystal/geometry';
 import type { Lattice, ThemeId } from '../crystal/types';
-import { subscribeCameraSync } from '../utils/cameraSync';
+import { getLastCameraSync, subscribeCameraSync } from '../utils/cameraSync';
 
 /**
  * Live 60-FPS Synchronized 3D Lattice Orientation Triad (a, b, c) +
@@ -150,13 +150,23 @@ export function AxisTriad({
       scaleLabelRef.current.textContent = `${best} Å`;
     };
 
-    const unsub = subscribeCameraSync(({ quaternion, pixelsPerAngstrom }) => {
+    const onSync = ({
+      quaternion,
+      pixelsPerAngstrom,
+    }: {
+      quaternion: THREE.Quaternion;
+      pixelsPerAngstrom: number;
+    }) => {
       drawTriad(quaternion);
       if (showScaleBar) updateScale(pixelsPerAngstrom);
-    });
+    };
 
+    const existing = getLastCameraSync();
+    if (existing) onSync(existing);
+
+    const unsub = subscribeCameraSync(onSync);
     return unsub;
-  }, [theme, showScaleBar]);
+  }, [lattice, theme, showScaleBar]);
 
   return (
     <div className="triad-hud" aria-hidden="true">

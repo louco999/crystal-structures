@@ -1,4 +1,4 @@
-import type * as THREE from 'three';
+import * as THREE from 'three';
 
 export interface CameraSyncPayload {
   quaternion: THREE.Quaternion;
@@ -8,6 +8,9 @@ export interface CameraSyncPayload {
 type CameraSyncListener = (payload: CameraSyncPayload) => void;
 const listeners = new Set<CameraSyncListener>();
 
+let lastPayload: CameraSyncPayload | null = null;
+const cachedQuat = new THREE.Quaternion();
+
 export function subscribeCameraSync(fn: CameraSyncListener): () => void {
   listeners.add(fn);
   return () => {
@@ -15,6 +18,15 @@ export function subscribeCameraSync(fn: CameraSyncListener): () => void {
   };
 }
 
+export function getLastCameraSync(): CameraSyncPayload | null {
+  return lastPayload;
+}
+
 export function emitCameraSync(payload: CameraSyncPayload) {
-  for (const fn of listeners) fn(payload);
+  cachedQuat.copy(payload.quaternion);
+  lastPayload = {
+    quaternion: cachedQuat,
+    pixelsPerAngstrom: payload.pixelsPerAngstrom,
+  };
+  for (const fn of listeners) fn(lastPayload);
 }

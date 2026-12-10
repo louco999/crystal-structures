@@ -4,10 +4,10 @@
 
 .studio-shell {
   --canvas-bg: #ffffff;
-  --surface: rgba(255, 255, 255, 0.9);
+  --surface: rgba(255, 255, 255, 0.96);
   --surface-solid: #ffffff;
-  --surface-subtle: rgba(248, 250, 252, 0.92);
-  --surface-hover: rgba(241, 245, 249, 0.96);
+  --surface-subtle: rgba(248, 250, 252, 0.97);
+  --surface-hover: rgba(241, 245, 249, 0.98);
   --border: rgba(15, 23, 42, 0.11);
   --border-strong: rgba(15, 23, 42, 0.22);
   --ink: #0f172a;
@@ -37,10 +37,10 @@
 
 .studio-shell.theme-dark {
   --canvas-bg: #090d16;
-  --surface: rgba(14, 20, 34, 0.88);
+  --surface: rgba(11, 17, 30, 0.94);
   --surface-solid: #0f1626;
-  --surface-subtle: rgba(21, 30, 48, 0.88);
-  --surface-hover: rgba(30, 41, 64, 0.94);
+  --surface-subtle: rgba(18, 26, 44, 0.95);
+  --surface-hover: rgba(28, 39, 62, 0.96);
   --border: rgba(148, 163, 184, 0.16);
   --border-strong: rgba(148, 163, 184, 0.3);
   --ink: #f1f5f9;
@@ -72,7 +72,6 @@
   gap: 10px;
   padding: 0 14px;
   background: var(--surface);
-  backdrop-filter: blur(14px);
   border-bottom: 1px solid var(--border);
   z-index: 30;
 }
@@ -421,7 +420,6 @@
   padding: 8px 12px;
   border-radius: 11px;
   background: var(--surface);
-  backdrop-filter: blur(12px);
   border: 1px solid var(--border);
   box-shadow: var(--shadow-sm);
   pointer-events: none;
@@ -527,7 +525,6 @@
   padding: 4px 6px;
   border-radius: 10px;
   background: var(--surface);
-  backdrop-filter: blur(12px);
   border: 1px solid var(--border);
   box-shadow: var(--shadow-sm);
   pointer-events: auto;
@@ -586,7 +583,6 @@
   height: 98px;
   border-radius: 12px;
   background: var(--surface);
-  backdrop-filter: blur(10px);
   border: 1px solid var(--border);
   box-shadow: var(--shadow-sm);
   display: flex;
@@ -602,7 +598,6 @@
   padding: 6px 10px 8px;
   border-radius: 9px;
   background: var(--surface);
-  backdrop-filter: blur(10px);
   border: 1px solid var(--border);
   box-shadow: var(--shadow-sm);
   display: flex;
@@ -658,7 +653,6 @@
   padding: 10px 14px 12px;
   border-radius: 13px;
   background: var(--surface);
-  backdrop-filter: blur(14px);
   border: 1px solid var(--border);
   box-shadow: var(--shadow-md);
   z-index: 16;
@@ -897,7 +891,6 @@
   width: 318px;
   flex-shrink: 0;
   background: var(--surface);
-  backdrop-filter: blur(16px);
   border-left: 1px solid var(--border);
   display: flex;
   flex-direction: column;
@@ -1440,7 +1433,6 @@
   position: fixed;
   inset: 0;
   background: rgba(15, 23, 42, 0.56);
-  backdrop-filter: blur(6px);
   display: flex;
   align-items: center;
   justify-content: center;
